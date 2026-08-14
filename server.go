@@ -353,8 +353,9 @@ func (s *service) call(ctx context.Context, server *Server, sending *sync.Mutex,
 	}
 
 	// cleanup
+	reqID := req.ID
 	server.freeRequest(req)
 
-	server.cancelPrc.Unregister(req.ID)
+	server.cancelPrc.Unregister(reqID)
 
 }
