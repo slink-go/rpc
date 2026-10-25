@@ -107,20 +107,23 @@ func TestCancelableRPC(t *testing.T) {
 
 	doCancel := false // change this to modify server behavior
 
+	callErr := make(chan error, 1)
 	go func() {
 		in := "test"
 		var out string
 		if err := client.Call(ctx, "Test.TestWithCancel", in, &out); err != nil {
-			t.Fatalf("client: failed to call Test.TestWithCancel: %v", err)
-			time.Sleep(time.Second)
-			ln.Close()
+			callErr <- fmt.Errorf("client: failed to call Test.TestWithCancel: %v", err)
 			return
 		}
 		if !doCancel && in != out {
-			t.Errorf("client: Unexpected output: expected %q got %q", in, out)
-		} else if doCancel && out != "" {
-			t.Errorf("client: Unexpected output: expected %q got %q", "", out)
+			callErr <- fmt.Errorf("client: Unexpected output: expected %q got %q", in, out)
+			return
 		}
+		if doCancel && out != "" {
+			callErr <- fmt.Errorf("client: Unexpected output: expected %q got %q", "", out)
+			return
+		}
+		callErr <- nil
 	}()
 
 	time.Sleep(time.Second * 2)
@@ -132,4 +135,7 @@ func TestCancelableRPC(t *testing.T) {
 
 	ln.Close()
 	wg.Wait()
+	if err := <-callErr; err != nil {
+		t.Fatal(err)
+	}
 }
