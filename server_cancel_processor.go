@@ -19,28 +19,22 @@ func newRpcCancelProcessor() *CancelProcessor {
 
 func (s *CancelProcessor) Cancel(requestId string) (string, error) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	fn, ok := s.cancelers[requestId]
 	if !ok {
 		return "", nil
 	}
-	if ok {
-		fn()
-		delete(s.cancelers, requestId)
-	}
-	s.mu.Unlock()
+	fn()
+	delete(s.cancelers, requestId)
 	return fmt.Sprintf("request %s canceled", requestId), nil
 }
 func (s *CancelProcessor) Register(requestId string, cancel context.CancelFunc) {
 	s.mu.Lock()
-	_, ok := s.cancelers[requestId]
-	if ok {
-		delete(s.cancelers, requestId)
-	}
+	defer s.mu.Unlock()
 	s.cancelers[requestId] = cancel
-	s.mu.Unlock()
 }
 func (s *CancelProcessor) Unregister(requestId string) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	delete(s.cancelers, requestId)
-	s.mu.Unlock()
 }
